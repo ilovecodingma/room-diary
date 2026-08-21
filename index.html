@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>우리 방 일지</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161b22; --panel2:#1c232c; --line:#2b3441;
+    --tx:#e6edf3; --dim:#8b98a5; --acc:#5aa9ff; --acc2:#ffb454;
+    --me:#3fb950; --warn:#f85149;
+    --f: -apple-system, "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--f);
+       font-size:15px;line-height:1.6;-webkit-text-size-adjust:100%}
+  a{color:var(--acc)}
+  button{font-family:inherit;font-size:14px;cursor:pointer;border-radius:8px;
+         border:1px solid var(--line);background:var(--panel2);color:var(--tx);
+         padding:8px 14px}
+  button:hover{border-color:var(--acc);}
+  button.primary{background:var(--acc);border-color:var(--acc);color:#04101f;font-weight:600}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  input,select{font-family:inherit;font-size:15px;background:#0b0f14;color:var(--tx);
+        border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%}
+  input:focus,select:focus{outline:none;border-color:var(--acc)}
+
+  /* ---- 잠금 / 닉네임 ---- */
+  .gate{min-height:100dvh;display:grid;place-items:center;padding:24px}
+  .gate .box{width:100%;max-width:380px;background:var(--panel);
+       border:1px solid var(--line);border-radius:16px;padding:28px}
+  .gate h1{font-size:20px;margin:0 0 6px}
+  .gate p{color:var(--dim);font-size:13px;margin:0 0 20px}
+  .gate .row{display:flex;gap:8px;margin-top:14px}
+  .err{color:var(--warn);font-size:13px;min-height:20px;margin-top:10px}
+  .nicklist{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;max-height:210px;overflow:auto}
+  .nicklist button{font-size:13px;padding:6px 12px}
+  .nicklist button.on{background:var(--acc);border-color:var(--acc);color:#04101f}
+
+  /* ---- 본체 ---- */
+  header{position:sticky;top:0;z-index:20;background:rgba(14,17,22,.92);
+     backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 16px}
+  .htop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .htop .rn{font-weight:700}
+  .htop .who{margin-left:auto;font-size:13px;color:var(--dim)}
+  .htop .who b{color:var(--me)}
+  nav{display:flex;gap:4px;margin-top:8px;overflow-x:auto}
+  nav button{border:0;background:transparent;color:var(--dim);padding:7px 12px;
+     border-radius:8px;white-space:nowrap}
+  nav button.on{background:var(--panel2);color:var(--tx)}
+  main{max-width:860px;margin:0 auto;padding:18px 16px 80px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+        padding:16px 18px;margin-bottom:14px}
+  .card h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .card h2 .t{color:var(--dim);font-weight:400;font-size:12px;margin-left:auto}
+  .muted{color:var(--dim);font-size:13px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px}
+  .kpi{background:var(--panel2);border-radius:10px;padding:10px 12px}
+  .kpi .n{font-size:22px;font-weight:700;line-height:1.2}
+  .kpi .l{font-size:11px;color:var(--dim)}
+  .bar{height:7px;border-radius:4px;background:var(--panel2);overflow:hidden;margin-top:5px}
+  .bar i{display:block;height:100%;background:var(--acc)}
+  .rank{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+  .rank:last-child{border:0}
+  .rank .nm{width:110px;flex:0 0 110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+  .rank .nm.me{color:var(--me);font-weight:700}
+  .rank .g{flex:1}
+  .rank .v{font-size:12px;color:var(--dim);width:76px;text-align:right;flex:0 0 76px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:var(--panel2);border:1px solid var(--line);border-radius:999px;
+        padding:4px 11px;font-size:12.5px}
+  .chip b{color:var(--acc2);font-weight:600}
+  .msg{display:flex;gap:9px;padding:5px 0;align-items:baseline}
+  .msg .tm{color:var(--dim);font-size:11px;flex:0 0 38px;font-variant-numeric:tabular-nums}
+  .msg .sp{flex:0 0 74px;font-size:12.5px;color:var(--acc2);overflow:hidden;
+           text-overflow:ellipsis;white-space:nowrap}
+  .msg .tx{flex:1;white-space:pre-wrap;word-break:break-word;font-size:14px}
+  .msg.mine .sp{color:var(--me);font-weight:700}
+  .msg.mine .tx{color:#dff5e4}
+  .hours{display:flex;align-items:flex-end;gap:2px;height:56px;margin-top:6px}
+  .hours i{flex:1;background:var(--acc);border-radius:2px 2px 0 0;min-height:2px;opacity:.75}
+  .hours i.pk{background:var(--acc2);opacity:1}
+  .hl{display:flex;gap:2px;font-size:9px;color:var(--dim);margin-top:3px}
+  .hl span{flex:1;text-align:center}
+  .sum{white-space:pre-wrap;font-size:14px;line-height:1.75}
+  .sum h3{font-size:14px;color:var(--acc2);margin:16px 0 4px}
+  .pair{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:14px}
+  .pair .s{color:var(--dim);font-size:12px;margin-left:auto}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--panel2);color:var(--dim)}
+  .prog{height:5px;background:var(--panel2);border-radius:3px;overflow:hidden;margin-top:8px}
+  .prog i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+  .blk{background:var(--panel2);border:1px solid var(--line);border-radius:11px;
+       padding:12px 14px;margin:10px 0}
+  .bh{display:flex;align-items:center;gap:8px;font-size:13.5px;flex-wrap:wrap}
+  .relbox{margin-top:9px;padding-top:9px;border-top:1px dashed var(--line);
+          font-size:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .daynav{display:flex;gap:8px;align-items:center;margin-bottom:14px}
+  .daynav select{flex:1}
+  .empty{color:var(--dim);text-align:center;padding:30px 10px;font-size:14px}
+  @media(max-width:520px){
+    .msg .sp{flex:0 0 58px;font-size:11.5px}
+    .rank .nm{width:80px;flex:0 0 80px}
+  }
+</style>
+</head>
+<body>
+
+<!-- ① 방 암호 -->
+<div class="gate" id="gLock">
+  <div class="box">
+    <h1>우리 방 일지</h1>
+    <p>방에서 공유한 암호를 입력하세요.<br>암호 없이는 아무것도 열리지 않습니다.</p>
+    <input id="pw" type="password" placeholder="방 암호" autocomplete="off">
+    <div class="row"><button class="primary" id="btnUnlock" style="flex:1">열기</button></div>
+    <div class="err" id="lockErr"></div>
+  </div>
+</div>
+
+<!-- ② 닉네임 -->
+<div class="gate" id="gNick" hidden>
+  <div class="box">
+    <h1>당신은 누구신가요?</h1>
+    <p>카톡에서 쓰는 닉네임을 고르거나 직접 입력하세요.<br>내 발언만 따로 모아서 보여드립니다.</p>
+    <input id="nick" placeholder="닉네임 입력" autocomplete="off">
+    <div class="nicklist" id="nickList"></div>
+    <div class="row"><button class="primary" id="btnEnter" style="flex:1">들어가기</button></div>
+    <div class="err" id="nickErr"></div>
+  </div>
+</div>
+
+<!-- ③ 본체 -->
+<div id="app" hidden>
+  <header>
+    <div class="htop">
+      <span class="rn" id="roomName">-</span>
+      <a id="roomLink" class="pill" target="_blank" rel="noopener" hidden>오픈챗 열기</a>
+      <span class="who">나 · <b id="meName">-</b> <button id="btnMe"
+            style="padding:2px 8px;font-size:11px;margin-left:4px">변경</button></span>
+    </div>
+    <nav>
+      <button data-tab="today" class="on">오늘의 방</button>
+      <button data-tab="topics">주제 흐름</button>
+      <button data-tab="mine">내 기록</button>
+      <button data-tab="people">사람들</button>
+      <button data-tab="voice">보이스룸</button>
+      <button data-tab="search">검색</button>
+    </nav>
+  </header>
+  <main id="view"></main>
+</div>
+
+<script type="module">
+const $  = s => document.querySelector(s);
+const el = (h) => { const d=document.createElement('div'); d.innerHTML=h.trim(); return d.firstElementChild; };
+const esc = s => (s??'').replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const LS = { get:(k,d)=>{try{return JSON.parse(localStorage.getItem('kl_'+k))??d}catch{return d}},
+             set:(k,v)=>{try{localStorage.setItem('kl_'+k,JSON.stringify(v))}catch{}} };
+
+let DATA=null, ME='', TAB='today', DAY=null;
+
+/* ---------------- 복호화 ---------------- */
+const b64 = s => Uint8Array.from(atob(s), c=>c.charCodeAt(0));
+
+async function decrypt(blob, pass){
+  const kb = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass),
+                'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey(
+    {name:'PBKDF2', salt:b64(blob.salt), iterations:blob.iter, hash:'SHA-256'},
+    kb, {name:'AES-GCM', length:256}, false, ['decrypt']);
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64(blob.nonce)}, key, b64(blob.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+
+$('#btnUnlock').onclick = unlock;
+$('#pw').onkeydown = e => { if(e.key==='Enter') unlock(); };
+
+async function unlock(){
+  const pw = $('#pw').value.trim();
+  if(!pw) return;
+  $('#lockErr').textContent = '여는 중...';
+  $('#btnUnlock').disabled = true;
+  try{
+    const blob = await (await fetch('data.json?v='+Date.now())).json();
+    DATA = await decrypt(blob, pw);
+    LS.set('pw', pw);
+    afterUnlock();
+  }catch(e){
+    $('#lockErr').textContent = '암호가 맞지 않습니다.';
+    $('#btnUnlock').disabled = false;
+  }
+}
+
+function afterUnlock(){
+  $('#gLock').hidden = true;
+  buildIndex();
+  const saved = LS.get('nick','');
+  if(saved){ ME = saved; startApp(); }
+  else showNick();
+}
+
+/* ---------------- 닉네임 ---------------- */
+function showNick(){
+  $('#gNick').hidden = false;
+  const list = $('#nickList');
+  list.innerHTML = '';
+  const order = [...DATA.speakers].sort((a,b)=>(CNT[b]||0)-(CNT[a]||0));
+  order.forEach(s=>{
+    const b = el(`<button>${esc(s)} <span style="color:var(--dim)">${CNT[s]||0}</span></button>`);
+    b.onclick = ()=>{ $('#nick').value = s;
+      list.querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+      b.classList.add('on'); };
+    list.appendChild(b);
+  });
+  $('#nick').focus();
+}
+$('#btnEnter').onclick = enter;
+$('#nick').onkeydown = e => { if(e.key==='Enter') enter(); };
+function enter(){
+  const v = $('#nick').value.trim();
+  if(!v){ $('#nickErr').textContent='닉네임을 입력해주세요.'; return; }
+  ME = v; LS.set('nick', v);
+  $('#gNick').hidden = true; startApp();
+}
+$('#btnMe').onclick = ()=>{ $('#app').hidden=true; showNick(); };
+
+/* ---------------- 인덱스 ---------------- */
+let MSGS=[], CNT={}, BYDAY={};
+function buildIndex(){
+  MSGS = DATA.msgs.map(m=>({room:DATA.rooms[m[0]], day:DATA.days[m[1]],
+                            tm:m[2], sp:DATA.speakers[m[3]], tx:m[4]}));
+  CNT={}; BYDAY={};
+  for(const m of MSGS){
+    CNT[m.sp]=(CNT[m.sp]||0)+1;
+    (BYDAY[m.day] ||= []).push(m);
+  }
+  DAY = DATA.days.length ? [...DATA.days].sort().at(-1) : null;
+}
+
+const days = () => [...DATA.days].sort().reverse();
+const dayMsgs = d => BYDAY[d]||[];
+
+function stats(list){
+  const by={};
+  for(const m of list){
+    (by[m.sp] ||= {n:0, ch:0})
+    by[m.sp].n++; by[m.sp].ch += m.tx.length;
+  }
+  const tot = list.length||1;
+  return Object.entries(by).map(([sp,v])=>({sp, n:v.n, ch:v.ch,
+      share:+(v.n*100/tot).toFixed(1), avg:+(v.ch/v.n).toFixed(0)}))
+    .sort((a,b)=>b.n-a.n);
+}
+
+const STOP = new Set(('그리고 그러면 그런데 그래서 하지만 근데 아니 진짜 지금 오늘 내일 어제 이거 저거 그거 '+
+ '이제 정말 너무 조금 아주 계속 다시 먼저 나중 감사 감사합니다 안녕하세요 안녕 네네 있는 있어 있다 없는 없어 '+
+ '없다 하는 해서 하고 한테 에서 으로 까지 부터 이랑 라고 라는 사진 이모티콘 동영상 삭제된 카카오톡 이모티콘을').split(' '));
+function keywords(list, top=14){
+  const c={};
+  for(const m of list)
+    for(const w of (m.tx.match(/[가-힣]{2,}|[A-Za-z]{3,}/g)||[]))
+      if(!STOP.has(w)) c[w]=(c[w]||0)+1;
+  return Object.entries(c).filter(([,v])=>v>1).sort((a,b)=>b[1]-a[1]).slice(0,top);
+}
+
+/* 누가 누구와 — 앞뒤로 붙어서 주고받은 횟수 */
+function pairs(list, top=8){
+  const p={};
+  for(let i=0;i<list.length;i++){
+    for(let j=Math.max(0,i-3); j<i; j++){
+      const a=list[i].sp, b=list[j].sp;
+      if(a===b) continue;
+      const k=[a,b].sort().join('');
+      p[k]=(p[k]||0)+ (i-j===1?2:1);
+    }
+    for(const s of DATA.speakers)
+      if(s!==list[i].sp && list[i].tx.includes(s)){
+        const k=[list[i].sp,s].sort().join(''); p[k]=(p[k]||0)+3;
+      }
+  }
+  return Object.entries(p).sort((a,b)=>b[1]-a[1]).slice(0,top)
+    .map(([k,v])=>({a:k.split('')[0], b:k.split('')[1], v}));
+}
+
+function hours(list){
+  const h=new Array(24).fill(0);
+  for(const m of list) h[+m.tm.slice(0,2)]++;
+  return h;
+}
+
+/* ============ 주제 연계 ============
+   ① 시간이 끊기면 다른 대화 덩어리로 자르고
+   ② 덩어리끼리 쓰는 낱말이 겹치면 같은 주제로 묶는다.
+   TF-IDF 코사인 유사도. 모델 다운로드 없이 즉시 돈다.            */
+const tok = t => (t.match(/[가-힣]{2,}|[A-Za-z]{3,}/g)||[]).filter(w=>!STOP.has(w));
+const absMin = (d,tm) => Date.parse(d+'T'+tm+':00')/60000;
+
+function segments(list, gapMin=25, minMsg=3){
+  const s = [...list].sort((a,b)=>absMin(a.day,a.tm)-absMin(b.day,b.tm));
+  const out=[]; let cur=null;
+  for(const m of s){
+    const t = absMin(m.day,m.tm);
+    if(!cur || t-cur.end > gapMin){ cur={msgs:[],start:t,end:t,day:m.day,tm:m.tm}; out.push(cur); }
+    cur.msgs.push(m); cur.end=t;
+  }
+  return out.filter(x=>x.msgs.length>=minMsg);
+}
+
+function vectors(segs){
+  const df={}, tfs = segs.map(s=>{
+    const tf={};
+    for(const m of s.msgs) for(const w of tok(m.tx)) tf[w]=(tf[w]||0)+1;
+    for(const w in tf) df[w]=(df[w]||0)+1;
+    return tf;
+  });
+  const N = segs.length||1;
+  return tfs.map(tf=>{
+    const v={}; let nm=0;
+    for(const w in tf){
+      if((df[w]||0) < 2) continue;                 // 딱 한 덩어리에만 나온 말은 버림
+      const x = (1+Math.log(tf[w])) * Math.log(1+N/df[w]);
+      v[w]=x; nm += x*x;
+    }
+    nm = Math.sqrt(nm)||1;
+    for(const w in v) v[w]/=nm;
+    return v;
+  });
+}
+
+function cos(a,b){
+  const [x,y] = Object.keys(a).length < Object.keys(b).length ? [a,b] : [b,a];
+  let s=0; for(const w in x) if(y[w]) s += x[w]*y[w];
+  return s;
+}
+
+let _topics=null;
+function topics(){
+  if(_topics) return _topics;
+  const segs = segments(MSGS).slice(-400);          // 최근 400덩어리까지
+  const V = vectors(segs);
+  const par = segs.map((_,i)=>i);
+  const find = i => par[i]===i ? i : (par[i]=find(par[i]));
+  const sim = segs.map(()=>[]);
+  for(let i=0;i<segs.length;i++)
+    for(let j=i+1;j<segs.length;j++){
+      const c = cos(V[i],V[j]);
+      if(c < 0.12) continue;
+      sim[i].push([j,c]); sim[j].push([i,c]);
+      if(c >= 0.20){ const a=find(i), b=find(j); if(a!==b) par[a]=b; }
+    }
+  sim.forEach(a=>a.sort((x,y)=>y[1]-x[1]));
+
+  const g={};
+  segs.forEach((s,i)=>{ (g[find(i)] ||= []).push(i); });
+  const groups = Object.values(g).map(ix=>{
+    const w={};
+    ix.forEach(i=>{ for(const k in V[i]) w[k]=(w[k]||0)+V[i][k]; });
+    const label = Object.entries(w).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]);
+    const msgs = ix.flatMap(i=>segs[i].msgs);
+    const people = [...new Set(msgs.map(m=>m.sp))];
+    return {ix, label, segs:ix.map(i=>segs[i]), n:msgs.length, people,
+            days:[...new Set(ix.map(i=>segs[i].day))].sort(),
+            mine: msgs.filter(m=>m.sp===ME).length};
+  }).filter(x=>x.label.length).sort((a,b)=>b.n-a.n);
+
+  _topics = {segs, V, sim, groups};
+  return _topics;
+}
+
+/* 이 덩어리와 비슷한 과거 대화.
+   화면이 만든 덩어리와 topics()가 만든 덩어리는 서로 다른 객체라
+   같은 것끼리 찾을 때 시간이 겹치는지로 맞춘다. */
+function related(seg, k=3){
+  const T = topics();
+  const i = T.segs.findIndex(s => s.day===seg.day && s.start<=seg.end && s.end>=seg.start);
+  if(i<0) return [];
+  return T.sim[i].slice(0,k).map(([j,c])=>({seg:T.segs[j], score:c}));
+}
+
+/* ---------------- 화면 ---------------- */
+function startApp(){
+  $('#app').hidden = false;
+  $('#roomName').textContent = DATA.rooms[0] || '우리 방';
+  $('#meName').textContent = ME;
+  if(DATA.link){ const a=$('#roomLink'); a.href=DATA.link; a.hidden=false; }
+  document.querySelectorAll('nav button').forEach(b=>{
+    b.onclick = ()=>{ TAB=b.dataset.tab;
+      document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+      render(); };
+  });
+  render();
+}
+
+function render(){
+  const v=$('#view'); v.innerHTML='';
+  window.scrollTo(0,0);
+  ({today:vToday, topics:vTopics, mine:vMine, people:vPeople,
+    voice:vVoice, search:vSearch})[TAB](v);
+}
+
+function daySelect(onch){
+  const d = el(`<div class="daynav"><select>${days().map(x=>
+      `<option value="${x}" ${x===DAY?'selected':''}>${x} · ${dayMsgs(x).length}건</option>`).join('')}</select></div>`);
+  d.querySelector('select').onchange = e => { DAY=e.target.value; onch(); };
+  return d;
+}
+
+function msgList(list, cap=400){
+  if(!list.length) return el(`<div class="empty">기록이 없습니다.</div>`);
+  const wrap = el(`<div></div>`);
+  list.slice(0,cap).forEach(m=>wrap.appendChild(el(
+    `<div class="msg ${m.sp===ME?'mine':''}"><span class="tm">${m.tm}</span>`+
+    `<span class="sp">${esc(m.sp)}</span><span class="tx">${esc(m.tx)}</span></div>`)));
+  if(list.length>cap) wrap.appendChild(el(`<div class="muted" style="padding-top:8px">…외 ${list.length-cap}건</div>`));
+  return wrap;
+}
+
+function hourCard(list, title='시간대'){
+  const h=hours(list), mx=Math.max(...h,1);
+  return el(`<div class="card"><h2>${title}</h2>
+    <div class="hours">${h.map((n,i)=>`<i class="${n===mx&&n?'pk':''}" style="height:${n/mx*100}%" title="${i}시 ${n}건"></i>`).join('')}</div>
+    <div class="hl">${[0,6,12,18,23].map(x=>'').join('')}<span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>23시</span></div>
+    </div>`);
+}
+
+/* --- 오늘의 방 --- */
+function vToday(v){
+  if(!DAY){ v.appendChild(el(`<div class="empty">대화 데이터가 없습니다.</div>`)); return; }
+  v.appendChild(daySelect(render));
+  const list = dayMsgs(DAY), st = stats(list), mine = list.filter(m=>m.sp===ME);
+
+  v.appendChild(el(`<div class="card"><h2>${DAY} 한눈에</h2><div class="kpis">
+    <div class="kpi"><div class="n">${list.length}</div><div class="l">전체 메시지</div></div>
+    <div class="kpi"><div class="n">${st.length}</div><div class="l">말한 사람</div></div>
+    <div class="kpi"><div class="n">${mine.length}</div><div class="l">내 메시지</div></div>
+    <div class="kpi"><div class="n">${st[0]?esc(st[0].sp):'-'}</div><div class="l">오늘의 수다왕</div></div>
+    </div></div>`));
+
+  v.appendChild(summaryCard(`room-day:${DAY}`, list, `${DAY} 요약`));
+
+  const pr = pairs(list);
+  if(pr.length){
+    const mx = pr[0].v;
+    v.appendChild(el(`<div class="card"><h2>누가 누구와 붙어 있었나</h2>${
+      pr.map(p=>`<div class="pair"><span class="${p.a===ME||p.b===ME?'':''}">
+        <b style="color:${p.a===ME?'var(--me)':'var(--tx)'}">${esc(p.a)}</b>
+        <span style="color:var(--dim)"> ↔ </span>
+        <b style="color:${p.b===ME?'var(--me)':'var(--tx)'}">${esc(p.b)}</b></span>
+        <span class="s">${p.v}</span></div>
+        <div class="bar"><i style="width:${p.v/mx*100}%"></i></div>`).join('')}
+      <div class="muted" style="margin-top:10px">서로 이어서 말한 횟수와 이름을 부른 횟수로 계산했습니다.</div>
+      </div>`));
+  }
+
+  const kw = keywords(list);
+  if(kw.length) v.appendChild(el(`<div class="card"><h2>오늘 자주 나온 말</h2>
+    <div class="chips">${kw.map(([w,n])=>`<span class="chip">${esc(w)} <b>${n}</b></span>`).join('')}</div></div>`));
+
+  v.appendChild(hourCard(list, '오늘 시간대별 수다량'));
+
+  /* --- 시간 흐름: 몰아서 오간 덩어리마다 요약 + 관련 대화 --- */
+  const segs = segments(list, 25, 3);
+  if(segs.length){
+    const box = el(`<div class="card"><h2>시간 흐름 <span class="t">${segs.length}덩어리</span></h2>
+      <div class="muted" style="margin:-6px 0 12px">대화가 25분 이상 끊기면 다른 덩어리로 봤습니다.</div></div>`);
+    const jobs = [];
+    segs.forEach((sg,i)=>{
+      const from = sg.msgs[0].tm, to = sg.msgs.at(-1).tm;
+      const who = [...new Set(sg.msgs.map(m=>m.sp))];
+      const key = `block:${DAY}:${i}`;
+      const b = el(`<div class="blk">
+        <div class="bh"><b>${from} – ${to}</b>
+          <span class="pill">${sg.msgs.length}건</span>
+          <span class="muted" style="margin-left:auto">${who.map(esc).join(', ')}</span></div></div>`);
+      const sumBox = el(`<div style="margin-top:8px"></div>`);
+      sumBox.appendChild(summaryCardInner(key, sg.msgs, 'block',
+        {when:`${DAY} ${from}~${to}`}));
+      b.appendChild(sumBox);
+      jobs.push({key, list:sg.msgs, mode:'block', title:`${from}–${to}`,
+                 meta:{when:`${DAY} ${from}~${to}`}});
+
+      const rel = related(sg, 3).filter(r=>r.seg.day !== DAY);
+      if(rel.length){
+        b.appendChild(el(`<div class="relbox"><span class="muted">비슷한 얘기 전에도 →</span> ${
+          rel.map(r=>`<span class="chip">${r.seg.day} ${r.seg.msgs[0].tm}
+            <b>${Math.round(r.score*100)}%</b></span>`).join(' ')}</div>`));
+      }
+
+      const tog = el(`<button style="margin-top:8px;font-size:12px;padding:4px 10px">원문 보기</button>`);
+      const raw = el(`<div hidden style="margin-top:6px"></div>`);
+      raw.appendChild(msgList(sg.msgs, 200));
+      tog.onclick = ()=>{ raw.hidden=!raw.hidden; tog.textContent = raw.hidden?'원문 보기':'원문 접기'; };
+      b.append(tog, raw);
+      box.appendChild(b);
+    });
+    if(jobs.length>1) box.insertBefore(bulkBtn(jobs,'시간대별 전부 요약'), box.children[2]);
+    v.appendChild(box);
+  }
+
+  const c = el(`<div class="card"><h2>오늘 오간 말들 <span class="t">${list.length}건</span></h2></div>`);
+  c.appendChild(msgList(list));
+  v.appendChild(c);
+}
+
+/* --- 주제 흐름 --- */
+function vTopics(v){
+  const T = topics();
+  const gs = T.groups.filter(g=>g.n>=4).slice(0,30);
+  if(!gs.length){
+    v.appendChild(el(`<div class="empty">주제로 묶을 만큼 대화가 쌓이지 않았습니다.</div>`));
+    return;
+  }
+  v.appendChild(el(`<div class="card"><h2>주제 묶음 <span class="t">${gs.length}개</span></h2>
+    <div class="muted">쓰는 낱말이 겹치는 대화 덩어리끼리 묶었습니다.
+    날짜가 달라도 같은 얘기면 한 묶음으로 나옵니다.</div></div>`));
+
+  v.appendChild(bulkBtn(gs.map((g,i)=>({
+    key:`topic:${g.label.join('_')}`, list:g.segs.flatMap(s=>s.msgs), mode:'topic',
+    title:g.label.join(' · '), meta:{days:g.days.join(', ')}
+  })), '주제별 전부 요약'));
+
+  gs.forEach(g=>{
+    const key = `topic:${g.label.join('_')}`;
+    const c = el(`<div class="card">
+      <h2>${g.label.map(w=>`<span class="chip" style="border-color:var(--acc2)">${esc(w)}</span>`).join(' ')}
+        <span class="t">${g.n}건 · ${g.days.length}일</span></h2>
+      <div class="kpis" style="margin-bottom:12px">
+        <div class="kpi"><div class="n">${g.segs.length}</div><div class="l">대화 덩어리</div></div>
+        <div class="kpi"><div class="n">${g.people.length}</div><div class="l">참여자</div></div>
+        <div class="kpi"><div class="n">${g.mine}</div><div class="l">내 발언</div></div>
+        <div class="kpi"><div class="n">${g.days[0].slice(5)}~${g.days.at(-1).slice(5)}</div><div class="l">기간</div></div>
+      </div>
+      <div class="chips" style="margin-bottom:10px">${
+        g.people.map(p=>`<span class="chip" style="${p===ME?'color:var(--me);border-color:var(--me)':''}">${esc(p)}</span>`).join('')}</div>
+      </div>`);
+
+    c.appendChild(summaryCardInner(key, g.segs.flatMap(s=>s.msgs), 'topic',
+                                   {days:g.days.join(', ')}));
+
+    const tl = el(`<div style="margin-top:14px"></div>`);
+    tl.appendChild(el(`<div class="muted" style="margin-bottom:6px">이 주제가 나온 때</div>`));
+    g.segs.slice().sort((a,b)=>a.start-b.start).forEach(s=>{
+      const line = el(`<div class="blk" style="margin:6px 0">
+        <div class="bh"><b>${s.day} ${s.msgs[0].tm}</b>
+        <span class="pill">${s.msgs.length}건</span>
+        <span class="muted" style="margin-left:auto">${[...new Set(s.msgs.map(m=>m.sp))].map(esc).join(', ')}</span></div>
+        <div class="muted" style="margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+          ${esc(s.msgs.map(m=>m.tx).join(' / ').slice(0,110))}</div></div>`);
+      const tog = el(`<button style="margin-top:6px;font-size:12px;padding:4px 10px">펼치기</button>`);
+      const raw = el(`<div hidden></div>`); raw.appendChild(msgList(s.msgs,100));
+      tog.onclick = ()=>{ raw.hidden=!raw.hidden; tog.textContent = raw.hidden?'펼치기':'접기'; };
+      line.append(tog, raw);
+      tl.appendChild(line);
+    });
+    c.appendChild(tl);
+    v.appendChild(c);
+  });
+}
+
+/* --- 내 기록 --- */
+function vMine(v){
+  const mine = MSGS.filter(m=>m.sp===ME);
+  if(!mine.length){
+    v.appendChild(el(`<div class="empty">'${esc(ME)}' 이름으로 남긴 말이 없습니다.<br>
+      <span class="muted">닉네임이 카톡과 다를 수 있어요. 위 '변경'에서 다시 골라보세요.</span></div>`));
+    return;
+  }
+  const dayset = new Set(mine.map(m=>m.day));
+  const st = stats(MSGS).find(s=>s.sp===ME) || {share:0, avg:0};
+  const rank = stats(MSGS).findIndex(s=>s.sp===ME)+1;
+
+  v.appendChild(el(`<div class="card"><h2>내 활동</h2><div class="kpis">
+    <div class="kpi"><div class="n">${mine.length}</div><div class="l">총 메시지</div></div>
+    <div class="kpi"><div class="n">${st.share}%</div><div class="l">방 점유율</div></div>
+    <div class="kpi"><div class="n">${rank}위</div><div class="l">수다 순위</div></div>
+    <div class="kpi"><div class="n">${dayset.size}</div><div class="l">말한 날</div></div>
+    <div class="kpi"><div class="n">${st.avg}자</div><div class="l">평균 길이</div></div>
+    </div></div>`));
+
+  const kw = keywords(mine);
+  if(kw.length) v.appendChild(el(`<div class="card"><h2>내 입버릇</h2>
+    <div class="chips">${kw.map(([w,n])=>`<span class="chip">${esc(w)} <b>${n}</b></span>`).join('')}</div></div>`));
+
+  v.appendChild(hourCard(mine, '내가 주로 떠드는 시간'));
+
+  const mp = pairs(MSGS, 30).filter(p=>p.a===ME||p.b===ME).slice(0,6);
+  if(mp.length){
+    const mx=mp[0].v;
+    v.appendChild(el(`<div class="card"><h2>내가 제일 많이 엮인 사람</h2>${
+      mp.map(p=>`<div class="pair"><b>${esc(p.a===ME?p.b:p.a)}</b><span class="s">${p.v}</span></div>
+        <div class="bar"><i style="width:${p.v/mx*100}%"></i></div>`).join('')}</div>`));
+  }
+
+  const byday = {};
+  for(const m of mine) (byday[m.day] ||= []).push(m);
+  const c = el(`<div class="card"><h2>내가 한 말 모아보기 <span class="t">${mine.length}건</span></h2></div>`);
+  Object.keys(byday).sort().reverse().slice(0,20).forEach(d=>{
+    c.appendChild(el(`<div class="muted" style="margin:14px 0 4px;color:var(--acc2)">${d}</div>`));
+    c.appendChild(msgList(byday[d], 60));
+  });
+  v.appendChild(c);
+}
+
+/* --- 사람들 --- */
+function vPeople(v){
+  const st = stats(MSGS), mx = st[0]?.n||1;
+  v.appendChild(el(`<div class="card"><h2>수다 순위 <span class="t">전체 기간</span></h2>${
+    st.map((s,i)=>`<div class="rank">
+      <span class="nm ${s.sp===ME?'me':''}">${i+1}. ${esc(s.sp)}</span>
+      <span class="g"><div class="bar"><i style="width:${s.n/mx*100}%;background:${s.sp===ME?'var(--me)':'var(--acc)'}"></i></div></span>
+      <span class="v">${s.n}건 ${s.share}%</span></div>`).join('')}</div>`));
+
+  const pr = pairs(MSGS, 12);
+  if(pr.length){
+    const m2=pr[0].v;
+    v.appendChild(el(`<div class="card"><h2>친한 조합 (전체)</h2>${
+      pr.map(p=>`<div class="pair"><span><b>${esc(p.a)}</b> ↔ <b>${esc(p.b)}</b></span>
+        <span class="s">${p.v}</span></div>
+        <div class="bar"><i style="width:${p.v/m2*100}%"></i></div>`).join('')}</div>`));
+  }
+
+  const c = el(`<div class="card"><h2>사람별 입버릇</h2></div>`);
+  st.slice(0,10).forEach(s=>{
+    const kw = keywords(MSGS.filter(m=>m.sp===s.sp), 8);
+    if(!kw.length) return;
+    c.appendChild(el(`<div style="margin:12px 0 4px;font-size:13.5px;color:${s.sp===ME?'var(--me)':'var(--acc2)'}">${esc(s.sp)}</div>
+      <div class="chips">${kw.map(([w,n])=>`<span class="chip">${esc(w)} <b>${n}</b></span>`).join('')}</div>`));
+  });
+  v.appendChild(c);
+}
+
+/* --- 보이스룸 --- */
+function vVoice(v){
+  if(!DATA.voice?.length){
+    v.appendChild(el(`<div class="empty">아직 녹음된 보이스룸이 없습니다.<br>
+      <span class="muted">PC에서 <code>python -m kl.voice_watch</code> 를 켜두면 자동으로 쌓입니다.</span></div>`));
+    return;
+  }
+  DATA.voice.slice().reverse().forEach(s=>{
+    const mine = s.u.filter(u=>u[1]===0).length;
+    const c = el(`<div class="card"><h2>${esc(s.title||'보이스룸')}
+      <span class="t">${s.started?.replace('T',' ').slice(0,16)} · ${Math.round(s.dur/60)}분</span></h2>
+      <div class="kpis" style="margin-bottom:12px">
+        <div class="kpi"><div class="n">${s.u.length}</div><div class="l">발화</div></div>
+        <div class="kpi"><div class="n">${mine}</div><div class="l">내 발화</div></div>
+        <div class="kpi"><div class="n">${s.u.length-mine}</div><div class="l">상대 발화</div></div>
+      </div></div>`);
+    c.appendChild(summaryCardInner(`voice:${s.id}`,
+      s.u.map(u=>({sp:u[1]===0?'[나]':'[상대]', tm:fmt(u[0]), tx:u[2]})), 'voice'));
+    const box = el(`<div style="margin-top:12px"></div>`);
+    s.u.forEach(u=>box.appendChild(el(
+      `<div class="msg ${u[1]===0?'mine':''}"><span class="tm">${fmt(u[0])}</span>`+
+      `<span class="sp">${u[1]===0?esc(ME):'상대'}</span><span class="tx">${esc(u[2])}</span></div>`)));
+    c.appendChild(box);
+    v.appendChild(c);
+  });
+}
+const fmt = s => `${String(Math.floor(s/60)).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+
+/* --- 검색 --- */
+function vSearch(v){
+  const box = el(`<div class="card"><h2>검색</h2>
+    <input id="q" placeholder="찾을 말을 입력하세요 (사람 이름도 가능)"><div id="res"></div></div>`);
+  v.appendChild(box);
+  const q = box.querySelector('#q'), res = box.querySelector('#res');
+  q.focus();
+  let t;
+  q.oninput = ()=>{ clearTimeout(t); t=setTimeout(()=>{
+    const s = q.value.trim(); res.innerHTML='';
+    if(s.length<2) return;
+    const hit = MSGS.filter(m=>m.tx.includes(s)||m.sp.includes(s)).reverse();
+    res.appendChild(el(`<div class="muted" style="margin:12px 0 6px">${hit.length}건</div>`));
+    hit.slice(0,200).forEach(m=>res.appendChild(el(
+      `<div class="msg ${m.sp===ME?'mine':''}"><span class="tm">${m.day.slice(5)}</span>`+
+      `<span class="sp">${esc(m.sp)}</span><span class="tx">${esc(m.tx)}</span></div>`)));
+  },200); };
+}
+
+/* ---------------- Gemma 요약 (브라우저 로컬) ---------------- */
+let engine=null, loading=false;
+const MODEL = 'gemma-2-2b-it-q4f16_1-MLC';
+
+function summaryCard(key, list, title, mode='day'){
+  const c = el(`<div class="card"><h2>${title} <span class="t">Gemma · 내 브라우저에서 실행</span></h2></div>`);
+  c.appendChild(summaryCardInner(key, list, mode));
+  return c;
+}
+
+function summaryCardInner(key, list, mode='day', meta={}){
+  const wrap = el(`<div></div>`);
+  const cached = LS.get('sum:'+key, null) || DATA.summaries?.[key];
+  if(cached){
+    wrap.appendChild(el(`<div class="sum">${mdish(cached)}</div>`));
+    const again = el(`<button style="margin-top:10px;font-size:12px;padding:5px 10px">다시 요약</button>`);
+    again.onclick = ()=>{ LS.set('sum:'+key,null); wrap.innerHTML='';
+                          wrap.appendChild(runBtn(key,list,mode,meta)); };
+    wrap.appendChild(again);
+  } else {
+    wrap.appendChild(runBtn(key, list, mode, meta));
+  }
+  return wrap;
+}
+
+function runBtn(key, list, mode='day', meta={}){
+  const box  = el(`<div></div>`);
+  const btn  = el(`<button class="${mode==='day'?'primary':''}" style="${
+                    mode==='day'?'':'font-size:12.5px;padding:6px 12px'}">✨ 요약 만들기</button>`);
+  const note = el(`<div class="muted" style="margin-top:8px">
+    처음 한 번만 모델을 내려받습니다(약 1.5GB). 그 뒤로는 브라우저에 저장돼 바로 뜹니다.
+    대화 내용이 인터넷으로 나가지 않습니다.</div>`);
+  const prog = el(`<div class="prog" hidden><i></i></div>`);
+  const out  = el(`<div class="sum" style="margin-top:12px"></div>`);
+  box.append(btn, prog, note, out);
+  btn.onclick = async ()=>{
+    if(loading){ note.textContent='다른 요약이 돌고 있습니다. 잠시 뒤에 눌러주세요.'; return; }
+    btn.disabled = true; prog.hidden=false; note.textContent='모델 준비 중...';
+    try{
+      await ensureEngine(p=>{
+        prog.querySelector('i').style.width = Math.round((p.progress||0)*100)+'%';
+        note.textContent = p.text || '준비 중...';
+      });
+      note.textContent = '요약하는 중...'; prog.querySelector('i').style.width='100%';
+      busy = true;
+      const text = await summarize(list, mode, meta, t=>{ out.innerHTML = mdish(t); });
+      busy = false;
+      LS.set('sum:'+key, text);
+      prog.hidden = true; note.remove(); btn.remove();
+    }catch(e){
+      busy = false;
+      note.innerHTML = `<span style="color:var(--warn)">요약 실패: ${esc(e.message||e)}</span><br>
+        WebGPU 지원 브라우저(크롬·엣지 최신)에서 열어주세요.`;
+      btn.disabled = false; prog.hidden = true;
+    }
+  };
+  return box;
+}
+
+/* 한 화면 전체를 순서대로 자동 요약 */
+function bulkBtn(jobs, label='전부 요약하기'){
+  const b = el(`<button class="primary" style="margin-bottom:14px">✨ ${label} (${jobs.length}개)</button>`);
+  const st = el(`<div class="muted" style="margin-bottom:14px" hidden></div>`);
+  b.onclick = async ()=>{
+    b.disabled = true; st.hidden=false;
+    try{
+      st.textContent='모델 준비 중...';
+      await ensureEngine(p=>{ st.textContent = p.text || '준비 중...'; });
+      let i=0;
+      for(const j of jobs){
+        i++;
+        if(LS.get('sum:'+j.key,null)){ continue; }
+        st.textContent = `요약 중 ${i}/${jobs.length} — ${j.title}`;
+        busy = true;
+        const t = await summarize(j.list, j.mode, j.meta||{}, txt=>{
+          if(j.target) j.target.innerHTML = mdish(txt);
+        });
+        busy = false;
+        LS.set('sum:'+j.key, t);
+      }
+      st.textContent = '요약 완료. 화면을 새로 그립니다...';
+      setTimeout(render, 500);
+    }catch(e){
+      busy=false; st.innerHTML = `<span style="color:var(--warn)">실패: ${esc(e.message||e)}</span>`;
+      b.disabled=false;
+    }
+  };
+  const w = el(`<div></div>`); w.append(b, st); return w;
+}
+
+async function ensureEngine(onProg){
+  if(engine) return engine;
+  loading = true;
+  const webllm = await import('https://esm.run/@mlc-ai/web-llm');
+  engine = await webllm.CreateMLCEngine(MODEL, {initProgressCallback: onProg});
+  loading = false;
+  return engine;
+}
+
+const PROMPTS = {
+  /* 하루 전체 */
+  day: (b,m)=>`아래는 단체 카카오톡 대화 기록이야. 한국어로 가볍게 정리해줘.
+
+## 오늘 무슨 얘기가 오갔나
+(3~5줄, 화제별로)
+
+## 누가 무슨 말을 했나
+(사람마다 한 줄씩)
+
+## 눈에 띈 것
+(재밌거나 정해진 것 한두 줄, 없으면 "특별한 건 없었음")
+
+대화에 실제로 있는 내용만 써. 지어내지 마.
+---
+${b}
+---`,
+
+  /* 시간 덩어리 하나 */
+  block: (b,m)=>`아래는 ${m.when||''}에 단체 카톡방에서 몰아서 오간 대화야.
+한국어로 아주 짧게 정리해줘. 소제목 없이 이 형식 그대로:
+
+한 줄 요약: (이 시간에 무슨 얘기였는지 한 문장)
+오간 말: (2~3줄)
+참여: (말한 사람 이름들과 각자 뭘 말했는지 한 줄로)
+
+지어내지 말고 대화에 있는 것만 써.
+---
+${b}
+---`,
+
+  /* 주제 묶음 */
+  topic: (b,m)=>`아래는 단체 카톡방에서 ${m.days||''}에 걸쳐 나온, 서로 비슷한 주제의 대화들을 모은 거야.
+날짜가 다를 수 있어. 이 주제가 어떻게 흘러갔는지 한국어로 정리해줘.
+
+## 이건 무슨 주제인가
+(1~2줄)
+
+## 어떻게 흘러갔나
+(시간 순으로 3~5줄. 언제 무슨 얘기가 더해졌는지)
+
+## 누가 이 주제에 끼어 있었나
+(사람마다 한 줄)
+
+## 결론
+(정해진 게 있으면. 없으면 "아직 결론 없음")
+
+지어내지 마.
+---
+${b}
+---`,
+
+  /* 보이스룸 */
+  voice: (b,m)=>`아래는 카톡 보이스룸 통화를 받아쓴 거야. [나] 는 내 목소리, [상대] 는 다른 사람들.
+받아쓰기라 오탈자가 있으니 문맥으로 읽어줘. 한국어로:
+
+## 무슨 통화였나
+(2~4줄)
+
+## 내가 한 말
+## 상대가 한 말
+## 정해진 것
+(없으면 "없음")
+
+지어내지 마.
+---
+${b}
+---`,
+};
+
+let busy = false;
+
+async function summarize(list, mode='day', meta={}, onDelta){
+  const body = list.map(m=>`${m.day&&mode==='topic'?m.day+' ':''}${m.tm} ${m.sp}: ${m.tx}`)
+                   .join('\n').slice(0, 9000);
+  const prompt = (PROMPTS[mode]||PROMPTS.day)(body, meta);
+  let acc='';
+  const st = await engine.chat.completions.create({
+    messages:[{role:'user', content:prompt}],
+    temperature:0.4, max_tokens: mode==='block'?300:700, stream:true});
+  for await (const ch of st){
+    acc += ch.choices[0]?.delta?.content || '';
+    onDelta?.(acc);
+  }
+  return acc.trim();
+}
+
+function mdish(t){
+  return esc(t)
+    .replace(/^##\s*(.+)$/gm, '<h3>$1</h3>')
+    .replace(/^\*\s+/gm, '· ')
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+}
+
+/* 저장된 암호로 자동 열기 */
+(async ()=>{
+  const p = LS.get('pw','');
+  if(p){ $('#pw').value = p; unlock(); }
+})();
+</script>
+</body>
+</html>
