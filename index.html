@@ -90,6 +90,11 @@
   .pill{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--panel2);color:var(--dim)}
   .prog{height:5px;background:var(--panel2);border-radius:3px;overflow:hidden;margin-top:8px}
   .prog i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+  .readline{display:flex;align-items:center;gap:8px;margin:10px 0;
+     color:var(--warn);font-size:11px;white-space:nowrap}
+  .readline:before,.readline:after{content:"";flex:1;height:1px;background:var(--warn);opacity:.55}
+  .badge{background:var(--warn);color:#fff;border-radius:999px;font-size:10px;
+     padding:1px 6px;margin-left:4px;font-weight:700;vertical-align:middle}
   .blk{background:var(--panel2);border:1px solid var(--line);border-radius:11px;
        padding:12px 14px;margin:10px 0}
   .bh{display:flex;align-items:center;gap:8px;font-size:13.5px;flex-wrap:wrap}
@@ -158,6 +163,19 @@ const LS = { get:(k,d)=>{try{return JSON.parse(localStorage.getItem('kl_'+k))??d
              set:(k,v)=>{try{localStorage.setItem('kl_'+k,JSON.stringify(v))}catch{}} };
 
 let DATA=null, ME='', TAB='today', DAY=null;
+
+/* ---- 읽음 표시 ----
+   "여기까지 읽음" 을 눌러두면 그 뒤로 올라온 대화만 따로 모아서 보여준다.
+   표시는 각자 브라우저에만 저장된다.                                   */
+let READ = LS.get('read', null);
+const mkey = m => m.day + 'T' + m.tm;
+const newest = () => MSGS.length ? mkey(MSGS[MSGS.length-1]) : null;
+const unreadMsgs = () => READ === null ? [] : MSGS.filter(m => mkey(m) > READ);
+function markRead(upto){
+  READ = upto || newest();
+  LS.set('read', READ);
+  render();
+}
 
 /* ---------------- 복호화 ---------------- */
 const b64 = s => Uint8Array.from(atob(s), c=>c.charCodeAt(0));
@@ -416,6 +434,10 @@ function startApp(){
 
 function render(){
   const v=$('#view'); v.innerHTML='';
+  // 안 읽은 건수를 탭에 배지로
+  const nb = document.querySelector('nav button[data-tab="today"]');
+  const un = unreadMsgs().length;
+  nb.innerHTML = '오늘의 방' + (un ? `<span class="badge">${un>99?'99+':un}</span>` : '');
   window.scrollTo(0,0);
   ({today:vToday, topics:vTopics, mine:vMine, people:vPeople,
     voice:vVoice, search:vSearch})[TAB](v);
@@ -431,11 +453,60 @@ function daySelect(onch){
 function msgList(list, cap=400){
   if(!list.length) return el(`<div class="empty">기록이 없습니다.</div>`);
   const wrap = el(`<div></div>`);
-  list.slice(0,cap).forEach(m=>wrap.appendChild(el(
-    `<div class="msg ${m.sp===ME?'mine':''}"><span class="tm">${m.tm}</span>`+
-    `<span class="sp">${esc(m.sp)}</span><span class="tx">${esc(m.tx)}</span></div>`)));
+  let marked = false;
+  list.slice(0,cap).forEach(m=>{
+    if(READ && !marked && mkey(m) > READ){          // 읽음 표시선
+      wrap.appendChild(el(`<div class="readline"><span>여기까지 읽음</span></div>`));
+      marked = true;
+    }
+    wrap.appendChild(el(
+      `<div class="msg ${m.sp===ME?'mine':''}"><span class="tm">${m.tm}</span>`+
+      `<span class="sp">${esc(m.sp)}</span><span class="tx">${esc(m.tx)}</span></div>`));
+  });
   if(list.length>cap) wrap.appendChild(el(`<div class="muted" style="padding-top:8px">…외 ${list.length-cap}건</div>`));
   return wrap;
+}
+
+/* 내가 없는 동안 오간 대화 */
+function unreadCard(){
+  if(READ === null){
+    const c = el(`<div class="card" style="border-color:var(--acc)">
+      <h2>읽음 표시를 해두시겠어요?</h2>
+      <div class="muted">지금까지를 '읽음'으로 표시해두면, 다음에 들어왔을 때
+      <b>그 사이에 오간 대화만</b> 모아서 요약해드립니다.</div></div>`);
+    const b = el(`<button class="primary" style="margin-top:12px">여기까지 읽음으로 표시</button>`);
+    b.onclick = ()=>markRead();
+    c.appendChild(b);
+    return c;
+  }
+  const un = unreadMsgs();
+  if(!un.length){
+    return el(`<div class="card"><h2>밀린 대화 없음</h2>
+      <div class="muted">${esc(READ.replace('T',' '))} 까지 읽으셨고, 그 뒤로 새로 온 말은 없습니다.</div></div>`);
+  }
+  const ds = [...new Set(un.map(m=>m.day))];
+  const who = [...new Set(un.map(m=>m.sp))];
+  const c = el(`<div class="card" style="border-color:var(--acc)">
+    <h2>내가 없는 동안 <span class="t">${esc(READ.replace('T',' '))} 이후</span></h2>
+    <div class="kpis" style="margin-bottom:12px">
+      <div class="kpi"><div class="n">${un.length}</div><div class="l">밀린 메시지</div></div>
+      <div class="kpi"><div class="n">${ds.length}</div><div class="l">날짜</div></div>
+      <div class="kpi"><div class="n">${who.length}</div><div class="l">말한 사람</div></div>
+      <div class="kpi"><div class="n">${un.filter(m=>m.tx.includes(ME)).length}</div><div class="l">내 이름 언급</div></div>
+    </div></div>`);
+  c.appendChild(summaryCardInner(`unread:${READ}:${newest()}`, un, 'unread',
+                                 {since: READ.replace('T',' ')}));
+
+  const row = el(`<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"></div>`);
+  const tog = el(`<button>밀린 대화 원문 보기</button>`);
+  const raw = el(`<div hidden style="margin-top:10px"></div>`);
+  raw.appendChild(msgList(un, 300));
+  tog.onclick = ()=>{ raw.hidden=!raw.hidden; tog.textContent = raw.hidden?'밀린 대화 원문 보기':'접기'; };
+  const done = el(`<button class="primary">다 읽음으로 표시</button>`);
+  done.onclick = ()=>markRead();
+  row.append(tog, done);
+  c.append(row, raw);
+  return c;
 }
 
 function hourCard(list, title='시간대'){
@@ -449,6 +520,7 @@ function hourCard(list, title='시간대'){
 /* --- 오늘의 방 --- */
 function vToday(v){
   if(!DAY){ v.appendChild(el(`<div class="empty">대화 데이터가 없습니다.</div>`)); return; }
+  v.appendChild(unreadCard());
   v.appendChild(daySelect(render));
   const list = dayMsgs(DAY), st = stats(list), mine = list.filter(m=>m.sp===ME);
 
@@ -646,8 +718,12 @@ function vPeople(v){
   st.slice(0,10).forEach(s=>{
     const kw = keywords(MSGS.filter(m=>m.sp===s.sp), 8);
     if(!kw.length) return;
-    c.appendChild(el(`<div style="margin:12px 0 4px;font-size:13.5px;color:${s.sp===ME?'var(--me)':'var(--acc2)'}">${esc(s.sp)}</div>
-      <div class="chips">${kw.map(([w,n])=>`<span class="chip">${esc(w)} <b>${n}</b></span>`).join('')}</div>`));
+    // el() 은 첫 엘리먼트만 돌려주므로 반드시 하나로 감싸서 넘긴다
+    c.appendChild(el(`<div style="margin:12px 0 0">
+      <div style="font-size:13.5px;color:${s.sp===ME?'var(--me)':'var(--acc2)'}">${esc(s.sp)}</div>
+      <div class="chips" style="margin-top:5px">${
+        kw.map(([w,n])=>`<span class="chip">${esc(w)} <b>${n}</b></span>`).join('')}</div>
+    </div>`));
   });
   v.appendChild(c);
 }
@@ -846,6 +922,24 @@ ${b}
 (정해진 게 있으면. 없으면 "아직 결론 없음")
 
 지어내지 마.
+---
+${b}
+---`,
+
+  /* 내가 안 본 사이에 오간 대화 */
+  unread: (b,m)=>`아래는 내가 자리를 비운 사이(${m.since||''} 이후)에 단체 카톡방에서 오간 대화야.
+내가 뭘 놓쳤는지 빠르게 따라잡을 수 있게 한국어로 정리해줘.
+
+## 놓친 얘기 한눈에
+(3~5줄. 중요한 것부터)
+
+## 화제별로
+(화제마다 한 줄씩, 누가 무슨 말을 했는지 포함)
+
+## 내가 챙겨야 할 것
+(나를 부르거나, 답을 기다리거나, 정해진 일정·약속. 없으면 "따로 없음")
+
+지어내지 말고 대화에 있는 것만 써.
 ---
 ${b}
 ---`,
