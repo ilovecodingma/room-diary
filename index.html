@@ -432,7 +432,9 @@ function startApp(){
   render();
 }
 
+let pickerShown = false;
 function render(){
+  pickerShown = false;
   const v=$('#view'); v.innerHTML='';
   // 안 읽은 건수를 탭에 배지로
   const nb = document.querySelector('nav button[data-tab="today"]');
@@ -777,7 +779,32 @@ function vSearch(v){
 
 /* ---------------- Gemma 요약 (브라우저 로컬) ---------------- */
 let engine=null, loading=false;
-const MODEL = 'gemma-2-2b-it-q4f16_1-MLC';
+
+const MODELS = [
+  {id:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', name:'초경량',  mb:380,  note:'제일 빨리 뜸. 요약이 거칠다'},
+  {id:'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', name:'가벼움',  mb:950,  note:'속도와 품질 절충. 한국어 무난'},
+  {id:'gemma-2-2b-it-q4f16_1-MLC',         name:'기본',    mb:1500, note:'요약 품질 제일 좋음. 처음 받는 데 오래 걸림'},
+];
+const modelId = () => LS.get('model', 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC');
+const modelInfo = () => MODELS.find(m=>m.id===modelId()) || MODELS[1];
+
+function modelPicker(onChange){
+  const cur = modelId();
+  const w = el(`<div style="margin:10px 0">
+    <div class="muted" style="margin-bottom:6px">요약에 쓸 모델 (내 브라우저에서 돕니다)</div>
+    <div class="chips">${MODELS.map(m=>
+      `<button data-id="${m.id}" class="${m.id===cur?'on':''}" style="font-size:12px;padding:6px 11px;${
+        m.id===cur?'background:var(--acc);border-color:var(--acc);color:#04101f;font-weight:600':''}">
+        ${m.name} · ${m.mb>=1000?(m.mb/1000).toFixed(1)+'GB':m.mb+'MB'}</button>`).join('')}</div>
+    <div class="muted" style="margin-top:6px;font-size:12px" id="mnote">${modelInfo().note}</div></div>`);
+  w.querySelectorAll('button').forEach(b=>{
+    b.onclick = ()=>{
+      if(engine){ alert('이미 모델이 올라와 있습니다. 바꾸려면 새로고침 후 골라주세요.'); return; }
+      LS.set('model', b.dataset.id); onChange?.();
+    };
+  });
+  return w;
+}
 
 function summaryCard(key, list, title, mode='day'){
   const c = el(`<div class="card"><h2>${title} <span class="t">Gemma · 내 브라우저에서 실행</span></h2></div>`);
@@ -804,11 +831,15 @@ function runBtn(key, list, mode='day', meta={}){
   const box  = el(`<div></div>`);
   const btn  = el(`<button class="${mode==='day'?'primary':''}" style="${
                     mode==='day'?'':'font-size:12.5px;padding:6px 12px'}">✨ 요약 만들기</button>`);
+  const mi = modelInfo();
   const note = el(`<div class="muted" style="margin-top:8px">
-    처음 한 번만 모델을 내려받습니다(약 1.5GB). 그 뒤로는 브라우저에 저장돼 바로 뜹니다.
+    처음 한 번만 모델을 내려받습니다(${mi.name} · 약 ${mi.mb>=1000?(mi.mb/1000).toFixed(1)+'GB':mi.mb+'MB'}).
+    회선에 따라 몇 분 걸릴 수 있고, 그 뒤로는 브라우저에 저장돼 바로 뜹니다.
     대화 내용이 인터넷으로 나가지 않습니다.</div>`);
   const prog = el(`<div class="prog" hidden><i></i></div>`);
   const out  = el(`<div class="sum" style="margin-top:12px"></div>`);
+  // 모델 고르기는 한 화면에 한 번만 (카드마다 나오면 지저분하다)
+  if(!engine && !pickerShown){ pickerShown = true; box.appendChild(modelPicker(()=>render())); }
   box.append(btn, prog, note, out);
   btn.onclick = async ()=>{
     if(loading){ note.textContent='다른 요약이 돌고 있습니다. 잠시 뒤에 눌러주세요.'; return; }
@@ -867,10 +898,28 @@ function bulkBtn(jobs, label='전부 요약하기'){
 
 async function ensureEngine(onProg){
   if(engine) return engine;
+  if(!navigator.gpu)
+    throw new Error('이 브라우저는 WebGPU를 지원하지 않습니다. 크롬이나 엣지 최신 버전으로 열어주세요.');
   loading = true;
-  const webllm = await import('https://esm.run/@mlc-ai/web-llm');
-  engine = await webllm.CreateMLCEngine(MODEL, {initProgressCallback: onProg});
-  loading = false;
+  const t0 = Date.now();
+  try{
+    onProg?.({progress:0, text:'web-llm 불러오는 중...'});
+    const webllm = await import('https://esm.run/@mlc-ai/web-llm');
+    const info = modelInfo();
+    engine = await webllm.CreateMLCEngine(modelId(), {initProgressCallback: p=>{
+      const sec = Math.round((Date.now()-t0)/1000);
+      const pct = Math.round((p.progress||0)*100);
+      // web-llm 이 주는 원문에 경과시간과 대략적인 용량을 붙여준다
+      let t = p.text || '';
+      if(/Fetching|param|cache/i.test(t))
+        t = `모델 받는 중 ${pct}% · 약 ${info.mb>=1000?(info.mb/1000).toFixed(1)+'GB':info.mb+'MB'} 중 ` +
+            `${(info.mb*(p.progress||0)/1000).toFixed(2)}GB · ${sec}초 경과`;
+      else if(/shader|compil|GPU/i.test(t))
+        t = `그래픽카드용으로 준비하는 중 ${pct}% · ${sec}초 경과 (거의 다 됐습니다)`;
+      else t = `${t} · ${sec}초 경과`;
+      onProg?.({progress:p.progress, text:t});
+    }});
+  } finally { loading = false; }
   return engine;
 }
 
