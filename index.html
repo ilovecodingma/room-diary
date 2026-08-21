@@ -202,6 +202,8 @@ async function unlock(){
     const blob = await (await fetch('data.json?v='+Date.now())).json();
     DATA = await decrypt(blob, pw);
     LS.set('pw', pw);
+    _pw = pw; _sig = blob.ct.length + ':' + blob.nonce;
+    setInterval(poll, 60000);          // 1분마다 갱신 확인
     afterUnlock();
   }catch(e){
     $('#lockErr').textContent = '암호가 맞지 않습니다.';
@@ -1033,6 +1035,36 @@ function mdish(t){
     .replace(/^##\s*(.+)$/gm, '<h3>$1</h3>')
     .replace(/^\*\s+/gm, '· ')
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+}
+
+/* 1분마다 데이터가 바뀌었는지 확인해서, 바뀌었으면 조용히 반영한다.
+   보고 있던 탭·읽음 표시는 유지. 새 대화가 오면 배지로만 알린다. */
+let _sig = null, _pw = null;
+async function poll(){
+  if(!DATA || !_pw) return;
+  try{
+    const blob = await (await fetch('data.json?t='+Date.now(), {cache:'no-store'})).json();
+    const sig = blob.ct.length + ':' + blob.nonce;   // 내용 바뀌면 달라짐
+    if(_sig === null){ _sig = sig; return; }
+    if(sig === _sig) return;
+    _sig = sig;
+    const fresh = await decrypt(blob, _pw);
+    const before = MSGS.length;
+    DATA = fresh; buildIndex(); _topics = null;
+    render();
+    const added = MSGS.length - before;
+    if(added > 0) toast(`새 대화 ${added}건 반영됨`);
+  }catch(e){ /* 조용히 넘어감 */ }
+}
+function toast(msg){
+  let t = document.getElementById('toast');
+  if(!t){ t = el(`<div id="toast"></div>`); document.body.appendChild(t);
+    t.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);'+
+      'background:var(--acc);color:#04101f;padding:9px 16px;border-radius:999px;'+
+      'font-size:13px;font-weight:600;z-index:99;box-shadow:0 4px 16px rgba(0,0,0,.4);'+
+      'transition:opacity .4s'; }
+  t.textContent = msg; t.style.opacity = '1';
+  clearTimeout(t._h); t._h = setTimeout(()=>{ t.style.opacity='0'; }, 3000);
 }
 
 /* 저장된 암호로 자동 열기 */
